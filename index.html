@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f0f7ff">
+<meta name="description" content="Explore the books of Gaurav Somdatta Kulkarni. Find your next read and purchase directly from the listed bookstore.">
+<title>Books by Gaurav Somdatta Kulkarni</title>
+<link rel="stylesheet" href="styles.css">
+<script src="config.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+    <div class="container header-inner">
+        <a class="brand" href="./" aria-label="Gaurav Somdatta Kulkarni Books home">
+            <span class="brand-icon" aria-hidden="true"><span></span><span></span></span>
+            <span class="brand-text">Gaurav Kulkarni <small>BOOKS &amp; PUBLICATIONS</small></span>
+        </a>
+        <nav aria-label="Main navigation"><a href="#books">Explore books</a><a href="#about">About</a></nav>
+    </div>
+</header>
+<main>
+    <section class="hero">
+        <div class="container hero-inner">
+            <div class="hero-copy">
+                <p class="eyebrow"><span></span> THE AUTHOR'S COLLECTION</p>
+                <h1>Knowledge worth<br class="desktop-break"> <em>turning pages for.</em></h1>
+                <p>Discover books by Gaurav Somdatta Kulkarni. Explore the collection, find your next read, and shop directly at your preferred bookstore.</p>
+                <a class="primary-button" href="#books">Browse books <span aria-hidden="true">⌄</span></a>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+                <div class="art-oval"></div><div class="art-shadow"></div>
+                <div class="art-book book-back"><div class="art-spine"></div><div class="book-lines"></div></div>
+                <div class="art-book book-front"><div class="art-spine"></div><div class="art-cover-text"><span>THE</span><strong>BOOK<br>COLLECTION</strong><i></i><small>GAURAV KULKARNI</small></div></div>
+                <div class="art-book book-bottom"></div><span class="art-spark">✦</span><span class="art-spark second">✧</span>
+            </div>
+        </div>
+    </section>
+    <section id="books" class="catalog container" aria-labelledby="collection-heading">
+        <div class="section-heading">
+            <div><h2 id="collection-heading">Explore the collection</h2><p id="count" aria-live="polite">Loading books…</p></div>
+            <div class="search-wrap"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="Search books…" aria-label="Search books" autocomplete="off"></div>
+        </div>
+        <div class="filters" id="filters" aria-label="Filter books"></div>
+        <div id="catalog-status" class="catalog-status" role="status" hidden></div>
+        <div id="book-grid" class="book-grid" aria-live="polite"></div>
+        <noscript><p>Please enable JavaScript to browse the collection.</p></noscript>
+    </section>
+    <section id="about" class="about container">
+        <div class="author-monogram" aria-hidden="true">GK</div>
+        <div><p class="eyebrow">ABOUT THE AUTHOR</p><h2>Gaurav Somdatta Kulkarni</h2><p>Software developer and author. Explore my publications and learning resources through this collection.</p></div>
+    </section>
+</main>
+<footer class="site-footer">
+    <div class="container footer-inner"><span>© <span id="year"></span> Gaurav Somdatta Kulkarni</span><span>Independent author website · Books are sold by the linked stores.</span></div>
+</footer>
+<template id="book-template">
+    <article class="book-card">
+        <a class="cover-link" target="_blank" rel="noopener noreferrer">
+            <div class="cover-stage"><div class="cover-placeholder"><span class="cover-top">GSK BOOKS</span><strong class="cover-title"></strong><span class="cover-bottom">GAURAV KULKARNI</span></div></div>
+        </a>
+        <div class="book-info"><p class="category"></p><h3></h3><p class="book-description"></p><div class="book-meta"><span class="book-format"></span><span class="book-price"></span></div><a class="store-link" target="_blank" rel="noopener noreferrer"></a></div>
+    </article>
+</template>
+</body>
+</html>
