@@ -1,15 +1,15 @@
 (function () {
     "use strict";
 
-    const config = window.BOOK_CATALOG || {};
+    const config = typeof window === "undefined" ? {} : window.BOOK_CATALOG || {};
     const headerNames = {
-        link: ["link", "url", "book link", "book url", "amazon link", "purchase link", "buy link", "store link", "product link"],
+        link: ["link", "links", "url", "urls", "book link", "book links", "book url", "amazon link", "amazon url", "purchase link", "buy link", "buy url", "store link", "product link"],
         title: ["title", "book title", "book name", "name"],
         category: ["category", "genre", "subject"],
         description: ["description", "details", "summary"],
-        cover_url: ["cover url", "cover", "image url", "image", "book cover", "cover image", "cover image url"],
+        cover_url: ["cover url", "cover", "image url", "image", "book cover", "book cover url", "cover image", "cover image url", "image link"],
         format: ["format", "edition", "type"],
-        price: ["price", "cost"]
+        price: ["price", "cost", "mrp"]
     };
 
     function safeUrl(value) {
@@ -87,9 +87,26 @@
             description: String(book.description || "").trim(),
             cover_url: safeUrl(book.cover_url),
             format: String(book.format || "").trim(),
-            price: String(book.price || "").trim(),
+            price: String(book.price ?? "").trim(),
             store: getStore(link)
         };
+    }
+
+    function displayPrice(price, currency = config.currency || "INR") {
+        const value = String(price ?? "").trim();
+        if (!/^\d+(?:\.\d+)?$/.test(value)) return value;
+        const amount = Number(value);
+        if (!Number.isFinite(amount)) return value;
+        try {
+            return new Intl.NumberFormat("en-IN", {
+                style: "currency",
+                currency,
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2
+            }).format(amount);
+        } catch {
+            return value;
+        }
     }
 
     function rowsToBooks(rows) {
@@ -108,7 +125,7 @@
             Object.keys(columns).forEach(key => {
                 if (columns[key] !== -1) entry[key] = row[columns[key]];
             });
-            if (!safeUrl(entry.link)) entry.link = row.find(cell => safeUrl(cell));
+            if (!hasHeader && !safeUrl(entry.link)) entry.link = row.find(cell => safeUrl(cell));
             if (!hasHeader && !hasMetadataHeader && row.length > 1) {
                 entry.title = row.find(cell => String(cell).trim() && !safeUrl(cell));
             }
@@ -136,14 +153,20 @@
         }
         const endpoint = new URL("https://docs.google.com/spreadsheets/d/" + parts[2] + "/gviz/tq");
         endpoint.searchParams.set("gid", gid);
-        endpoint.searchParams.set("headers", "0");
+        endpoint.searchParams.set("headers", "1");
         endpoint.searchParams.set("tq", "select *");
         return { url: endpoint.href, type: "gviz" };
     }
 
     function googleRows(payload) {
         if (payload.status === "error" || !payload.table) throw new Error("Google Sheet is not publicly readable.");
-        return (payload.table.rows || []).map(row => (row.c || []).map(cell => cell ? String(cell.f ?? cell.v ?? "") : ""));
+        const labels = (payload.table.cols || []).map(column => String(column.label || "").trim());
+        const rows = (payload.table.rows || []).map(row => (row.c || []).map(cell => {
+            if (!cell) return "";
+            return typeof cell.v === "string" ? cell.v : String(cell.f ?? cell.v ?? "");
+        })).filter(row => row.some(cell => String(cell).trim()));
+        if (labels.some(Boolean)) rows.unshift(labels);
+        return rows;
     }
 
     function loadGoogleVisualization(url) {
@@ -152,6 +175,7 @@
             const script = document.createElement("script");
             const endpoint = new URL(url);
             endpoint.searchParams.set("tqx", "out:json;responseHandler:" + callback);
+            endpoint.searchParams.set("_", String(Date.now()));
             let timer;
             function cleanup() {
                 clearTimeout(timer);
@@ -172,10 +196,12 @@
     async function fetchBooks(url) {
         const endpoint = sheetEndpoint(url);
         if (endpoint.type === "gviz") return rowsToBooks(await loadGoogleVisualization(endpoint.url));
+        const csvUrl = new URL(endpoint.url);
+        csvUrl.searchParams.set("_", String(Date.now()));
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 12000);
         try {
-            const response = await fetch(endpoint.url, { cache: "no-store", signal: controller.signal });
+            const response = await fetch(csvUrl.href, { cache: "no-store", signal: controller.signal });
             if (!response.ok) throw new Error("Google Sheets returned " + response.status);
             const text = await response.text();
             if (/^\s*<!doctype html|^\s*<html/i.test(text)) throw new Error("Google Sheet is not published.");
@@ -186,7 +212,7 @@
     }
 
     if (typeof module !== "undefined" && module.exports) {
-        module.exports = { parseCSV, rowsToBooks, normalizeBook, sheetEndpoint, googleRows };
+        module.exports = { parseCSV, rowsToBooks, normalizeBook, sheetEndpoint, googleRows, displayPrice };
         return;
     }
 
@@ -196,9 +222,34 @@
     const count = document.getElementById("count");
     const status = document.getElementById("catalog-status");
     const template = document.getElementById("book-template");
-    let books = (config.fallbackBooks || []).map(normalizeBook).filter(Boolean);
+    const refreshButton = document.getElementById("refresh-books");
+    const lastSynced = document.getElementById("last-synced");
+    const cacheKey = "gsk-books-v3:" + String(config.sheetUrl || "");
+    let books = [];
     let category = "All books";
     let loading = false;
+    let hasLoaded = false;
+    let lastRefresh = 0;
+
+    function readCache() {
+        try {
+            const cache = JSON.parse(localStorage.getItem(cacheKey) || "null");
+            if (!cache || !Array.isArray(cache.books)) return null;
+            return { books: cache.books.map(normalizeBook).filter(Boolean), timestamp: Number(cache.timestamp) || 0 };
+        } catch {
+            return null;
+        }
+    }
+
+    function saveCache(data) {
+        try {
+            localStorage.setItem(cacheKey, JSON.stringify({ books: data, timestamp: Date.now() }));
+        } catch {}
+    }
+
+    function showSynced(timestamp, prefix) {
+        lastSynced.textContent = timestamp ? prefix + new Date(timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
+    }
 
     function showStatus(message) {
         status.textContent = message;
@@ -226,16 +277,16 @@
     function renderBooks() {
         const query = search.value.trim().toLowerCase();
         const filtered = books.filter(book => (category === "All books" || book.category === category) && [book.title, book.category, book.description, book.store, book.format].join(" ").toLowerCase().includes(query));
-        count.textContent = filtered.length + (filtered.length === 1 ? " book" : " books") + (filtered.length !== books.length ? " found" : " in the collection");
+        count.textContent = !hasLoaded && loading ? "Loading books…" : filtered.length + (filtered.length === 1 ? " book" : " books") + (filtered.length !== books.length ? " found" : " in the collection");
         grid.replaceChildren();
         if (!filtered.length) {
             const empty = document.createElement("div");
             empty.className = "empty";
-            empty.textContent = query || category !== "All books" ? "No books match your search." : "New books will appear here when they are added to the collection.";
+            empty.textContent = !hasLoaded && loading ? "Loading the latest book collection…" : query || category !== "All books" ? "No books match your search." : "New books will appear here when they are added to the collection.";
             grid.append(empty);
             return;
         }
-        filtered.forEach(book => {
+        filtered.forEach((book, index) => {
             const card = template.content.cloneNode(true);
             const coverLink = card.querySelector(".cover-link");
             coverLink.href = book.link;
@@ -246,11 +297,11 @@
             if (book.cover_url) {
                 const image = document.createElement("img");
                 image.alt = book.title + " book cover";
-                image.loading = "lazy";
+                image.loading = index < 8 ? "eager" : "lazy";
                 image.referrerPolicy = "no-referrer";
-                image.onload = () => { placeholder.hidden = true; image.hidden = false; };
+                image.className = "book-cover-image is-loading";
+                image.onload = () => { placeholder.hidden = true; image.classList.remove("is-loading"); };
                 image.onerror = () => image.remove();
-                image.hidden = true;
                 stage.append(image);
                 image.src = book.cover_url;
             }
@@ -260,7 +311,7 @@
             description.textContent = book.description;
             description.hidden = !book.description;
             card.querySelector(".book-format").textContent = book.format;
-            card.querySelector(".book-price").textContent = book.price;
+            card.querySelector(".book-price").textContent = displayPrice(book.price);
             const purchase = card.querySelector(".store-link");
             purchase.href = book.link;
             purchase.textContent = "View on " + book.store;
@@ -272,24 +323,64 @@
     async function refresh() {
         if (!config.sheetUrl || loading) return;
         loading = true;
+        lastRefresh = Date.now();
+        refreshButton.disabled = true;
+        refreshButton.textContent = "Refreshing…";
+        grid.setAttribute("aria-busy", "true");
+        if (!hasLoaded) renderBooks();
         try {
             const updated = await fetchBooks(config.sheetUrl);
+            const changed = !hasLoaded || JSON.stringify(updated) !== JSON.stringify(books);
             books = updated;
+            hasLoaded = true;
+            saveCache(updated);
             showStatus("");
-            renderFilters();
-            renderBooks();
+            showSynced(Date.now(), "Updated at ");
+            if (changed) {
+                renderFilters();
+                renderBooks();
+            }
         } catch (error) {
-            showStatus("The live catalog is temporarily unavailable. Showing the last available collection. Please try again later.");
+            if (!hasLoaded) {
+                const cache = readCache();
+                if (cache) {
+                    books = cache.books;
+                    hasLoaded = true;
+                    renderFilters();
+                    showSynced(cache.timestamp, "Last saved at ");
+                }
+                loading = false;
+                renderBooks();
+            }
+            showStatus(hasLoaded ? "Live refresh failed. Showing the last saved collection. Select Refresh to retry." : "Unable to load books from Google Sheets. Select Refresh to try again.");
             console.warn("Book catalog:", error.message);
         } finally {
             loading = false;
+            refreshButton.disabled = false;
+            refreshButton.textContent = "Refresh";
+            grid.setAttribute("aria-busy", "false");
         }
     }
 
     document.getElementById("year").textContent = new Date().getFullYear();
     search.addEventListener("input", renderBooks);
+    refreshButton.addEventListener("click", refresh);
     renderFilters();
-    renderBooks();
-    refresh();
-    if (config.sheetUrl) setInterval(refresh, Math.max(60, Number(config.refreshSeconds) || 300) * 1000);
+    if (config.sheetUrl) {
+        const interval = Math.max(15, Number(config.refreshSeconds) || 30) * 1000;
+        refresh();
+        setInterval(() => {
+            if (!document.hidden) refresh();
+        }, interval);
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && Date.now() - lastRefresh > 5000) refresh();
+        });
+        window.addEventListener("focus", () => {
+            if (Date.now() - lastRefresh > 5000) refresh();
+        });
+    } else {
+        renderBooks();
+        showStatus("The live book catalog is not configured.");
+        refreshButton.disabled = true;
+    }
 })();

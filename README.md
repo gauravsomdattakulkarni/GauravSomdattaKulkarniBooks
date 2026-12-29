@@ -9,9 +9,9 @@ A responsive, light-mode author book catalog built with plain HTML, CSS and Java
 3. Paste a valid bookstore URL in each row under `link`. All other columns are optional. A sheet with just links (with or without the header) is also supported.
 4. Share the sheet as **Anyone with the link — Viewer**, or publish the book-list tab with **File > Share > Publish to web** and copy its published link. Never publish private data.
 5. Open `config.js`, put that Google Sheet URL between the quotes in `sheetUrl`, save, and commit.
-6. Add, edit or remove rows in Google Sheets. Visitors see the refreshed collection after opening/reloading the site; open tabs refresh every five minutes. Google may cache published changes briefly.
+6. Add, edit or remove rows in Google Sheets. The site loads the latest sheet on opening, checks every 30 seconds while visible, refreshes when returning to the tab, and includes a Refresh button. Google can cache changes briefly.
 
-Use plain, complete URLs for cover images and book links. If no title is supplied, the site extracts a title from a titled Amazon URL when available, or displays a generic bookstore label. It does not scrape live Amazon metadata or prices. Include your own titles and cover image URLs for the most polished result.
+Use plain, complete URLs for cover images and book links. The title, category, description, cover image, format and price come directly from the sheet. Numeric prices are displayed in INR; include a currency symbol for other currencies. If no title is supplied, the site extracts a title from a titled Amazon URL when available or displays a generic bookstore label. If no cover is supplied or its image cannot load, a placeholder is used. It does not scrape live Amazon metadata or prices.
 
 ## GitHub Pages
 
@@ -24,4 +24,4 @@ Use plain, complete URLs for cover images and book links. If no title is supplie
 
 Run `python3 -m http.server 8000` inside this directory and visit `http://localhost:8000`.
 
-The sample catalog contains the provided Amazon link and is used before a Google Sheet is configured or if the first live refresh fails.
+The Google Sheet is the source of truth. If a refresh fails, the catalog uses the last successfully loaded collection in the visitor's browser and displays a retry notice. No hardcoded sample is shown while loading the live sheet.

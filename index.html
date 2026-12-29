@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#f0f7ff">
 <meta name="description" content="Explore the books of Gaurav Somdatta Kulkarni. Find your next read and purchase directly from the listed bookstore.">
 <title>Books by Gaurav Somdatta Kulkarni</title>
-<link rel="stylesheet" href="styles.css">
-<script src="config.js" defer></script>
-<script src="app.js" defer></script>
+<link rel="stylesheet" href="styles.css?v=3">
+<script src="config.js?v=3" defer></script>
+<script src="app.js?v=3" defer></script>
 </head>
 <body>
 <header class="site-header">
@@ -39,8 +39,8 @@
     </section>
     <section id="books" class="catalog container" aria-labelledby="collection-heading">
         <div class="section-heading">
-            <div><h2 id="collection-heading">Explore the collection</h2><p id="count" aria-live="polite">Loading books…</p></div>
-            <div class="search-wrap"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="Search books…" aria-label="Search books" autocomplete="off"></div>
+            <div><h2 id="collection-heading">Explore the collection</h2><p id="count" aria-live="polite">Loading books…</p><p id="last-synced" class="last-synced" aria-live="off"></p></div>
+            <div class="catalog-actions"><div class="search-wrap"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="Search books…" aria-label="Search books" autocomplete="off"></div><button id="refresh-books" class="refresh-button" type="button">Refresh</button></div>
         </div>
         <div class="filters" id="filters" aria-label="Filter books"></div>
         <div id="catalog-status" class="catalog-status" role="status" hidden></div>
