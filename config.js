@@ -1,5 +1,5 @@
 window.BOOK_CATALOG = {
-    sheetUrl: "",
+    sheetUrl: "https://docs.google.com/spreadsheets/d/1VWzwbYh82NsvkOGeirBzo-XPwUHGjt-hHIqz8nNw910/edit#gid=0",
     refreshSeconds: 300,
     fallbackBooks: [
         {
